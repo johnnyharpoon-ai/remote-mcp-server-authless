@@ -197,7 +197,69 @@ server.registerTool(
     }
   }
 );
+server.registerTool(
+  "search_biography",
+  {
+    description:
+      "Search Blaine L. Reininger's biography and CV, including musical career, Tuxedomoon, solo work, collaborations, film and theatre credits.",
+    inputSchema: z.object({
+      query: z.string().describe("What to search for"),
+    }),
+  },
+  async ({ query }) => {
+    try {
+      const response = await fetch(
+        "https://mundoblaineo.org/cv/BLAINE%20CV.htm"
+      );
 
+      if (!response.ok) {
+        throw new Error(`Website returned ${response.status}`);
+      }
+
+      const html = await response.text();
+
+      const text = html
+        .replace(/<script[\s\S]*?<\/script>/gi, "")
+        .replace(/<style[\s\S]*?<\/style>/gi, "")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n\s*\n/g, "\n")
+        .trim();
+
+      const term = query.toLowerCase();
+      const lines = text.split("\n");
+
+      const results = lines.filter(line =>
+        line.toLowerCase().includes(term)
+      );
+
+      return {
+        content: [{
+          type: "text",
+          text: results.length
+            ? results.join("\n").slice(0, 15000)
+            : "No matching biography or CV entries found.",
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: "text",
+          text: `Biography search failed: ${String(error)}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
 export default {
   fetch(request, env, ctx) {
     return createMcpHandler(() => server)(request, env, ctx);
