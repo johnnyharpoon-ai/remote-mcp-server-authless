@@ -103,4 +103,9 @@ server.registerTool(
   }
 );
 
-export default createMcpHandler(server);
+
+export default {
+  fetch(request, env, ctx) {
+    return createMcpHandler(() => server)(request, env, ctx);
+  },
+};
