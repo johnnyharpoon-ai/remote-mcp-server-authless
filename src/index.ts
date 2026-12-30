@@ -244,21 +244,25 @@ const searchable = text.toLowerCase();
 const term = query.trim().toLowerCase();
 const results: string[] = [];
 
-let position = 0;
+if (term) {
+  let position = 0;
 
-while (term && position < searchable.length) {
-  const index = searchable.indexOf(term, position);
+  while (position < searchable.length) {
+    const index = searchable.indexOf(term, position);
 
-  if (index === -1) break;
+    if (index === -1) break;
 
-  const start = Math.max(0, index - 600);
-  const end = Math.min(text.length, index + 1800);
+    const start = Math.max(0, index - 1000);
+    const end = Math.min(text.length, index + 2500);
 
-  results.push(text.slice(start, end));
+    results.push(text.slice(start, end));
 
-  position = index + term.length;
+    position = index + term.length;
 
-  if (results.length >= 8) break;
+    if (results.length >= 20) break;
+  }
+} else {
+  results.push(text.slice(0, 15000));
 }
 
       return {
