@@ -284,6 +284,90 @@ if (term) {
     }
   }
 );
+server.registerTool(
+  "search_reviews",
+  {
+    description:
+      "Search album cards on Mundoblaineo.org for album information, reviews, publications and review links.",
+    inputSchema: z.object({
+      query: z.string().describe("Album, publication or review topic to search for"),
+    }),
+  },
+  async ({ query }) => {
+    try {
+      const response = await fetch(
+        "https://mundoblaineo.org/index.html"
+      );
+
+      if (!response.ok) {
+        throw new Error(`Website returned ${response.status}`);
+      }
+
+      const html = await response.text();
+
+      const cards = [
+        ...html.matchAll(
+          /<(?:div|blockquote)\b[^>]*class=["'][^"']*mb-review-card[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|blockquote)>/gi
+        ),
+      ];
+
+      const results: string[] = [];
+      const term = query.trim().toLowerCase();
+
+      for (const match of cards) {
+        const card = match[1];
+
+        const titleMatch = card.match(
+          /<h4[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i
+        );
+
+        const title = titleMatch
+          ? titleMatch[1].replace(/<[^>]*>/g, "").trim()
+          : "Untitled card";
+
+        const paragraphs = [
+          ...card.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),
+        ].map(item =>
+          item[1].replace(/<[^>]*>/g, "").trim()
+        );
+
+        const links = [
+          ...card.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi),
+        ].map(item => {
+          const label = item[2].replace(/<[^>]*>/g, "").trim();
+          return `${label}: ${item[1]}`;
+        });
+
+        const entry = [
+          `Title: ${title}`,
+          ...paragraphs,
+          ...links,
+        ].join("\n");
+
+        if (entry.toLowerCase().includes(term)) {
+          results.push(entry);
+        }
+      }
+
+      return {
+        content: [{
+          type: "text",
+          text: results.length
+            ? results.join("\n\n").slice(0, 15000)
+            : "No matching album reviews found.",
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: "text",
+          text: `Review search failed: ${String(error)}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
 export default {
   fetch(request, env, ctx) {
     return createMcpHandler(() => server)(request, env, ctx);
