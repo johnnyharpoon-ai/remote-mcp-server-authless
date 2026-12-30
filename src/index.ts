@@ -4,7 +4,7 @@ import { z } from "zod";
 
 function createServer() {
 	const server = new McpServer({
-		name: "Authless Calculator",
+		name: "Blaine Reininger Music Archive",
 		version: "1.0.0",
 	});
 
