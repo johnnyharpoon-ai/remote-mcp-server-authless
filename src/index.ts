@@ -91,11 +91,34 @@ server.registerTool(
         .replace(/\n\s*\n/g, "\n")
         .trim();
 
-      const results = query
-        ? text.split("\n").filter(line =>
-            line.toLowerCase().includes(query.toLowerCase())
-          )
-        : [text];
+  
+const normalizedText = text.replace(/\s+/g, " ").trim();
+
+const results: string[] = [];
+
+if (query) {
+  const searchable = normalizedText.toLowerCase();
+  const term = query.toLowerCase();
+  let position = 0;
+
+  while (position < searchable.length) {
+    const index = searchable.indexOf(term, position);
+
+    if (index === -1) break;
+
+    const start = Math.max(0, index - 500);
+    const end = Math.min(normalizedText.length, index + 1500);
+
+    results.push(normalizedText.slice(start, end));
+
+    position = index + term.length;
+
+    if (results.length >= 10) break;
+  }
+} else {
+  results.push(normalizedText.slice(0, 15000));
+}
+
 
       return {
         content: [{
