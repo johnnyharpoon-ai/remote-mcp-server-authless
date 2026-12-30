@@ -73,73 +73,96 @@ server.registerTool(
         throw new Error(`Website returned ${response.status}`);
       }
 
-      const html = await response.text();
+     
+const html = await response.text();
 
-      const text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, "")
-        .replace(/<style[\s\S]*?<\/style>/gi, "")
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
-        .replace(/<[^>]*>/g, " ")
-        .replace(/&nbsp;/gi, " ")
-        .replace(/&amp;/gi, "&")
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'")
-        .replace(/&lt;/gi, "<")
-        .replace(/&gt;/gi, ">")
-        .replace(/[ \t]+/g, " ")
-        .replace(/\n\s*\n/g, "\n")
-        .trim();
+// Extract individual album records from HTML table rows.
+const rows = [...html.matchAll(
+  /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi
+)];
 
-  
-const normalizedText = text.replace(/\s+/g, " ").trim();
-
-const results: string[] = [];
-
-if (query) {
-  const searchable = normalizedText.toLowerCase();
-  const term = query.toLowerCase();
-  let position = 0;
-
-  while (position < searchable.length) {
-    const index = searchable.indexOf(term, position);
-
-    if (index === -1) break;
-
-    const start = Math.max(0, index - 500);
-    const end = Math.min(normalizedText.length, index + 1500);
-
-    results.push(normalizedText.slice(start, end));
-
-    position = index + term.length;
-
-    if (results.length >= 10) break;
-  }
-} else {
-  results.push(normalizedText.slice(0, 15000));
+function decodeHtml(value: string): string {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) =>
+      String.fromCharCode(Number(n))
+    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
+      String.fromCharCode(parseInt(n, 16))
+    )
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
+const albums = rows.map(match => {
+  const row = match[1];
 
-      return {
-        content: [{
-          type: "text",
-          text: results.length
-            ? results.join("\n").slice(0, 15000)
-            : "No matching discography entries found.",
-        }],
-      };
-    } catch (error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Discography search failed: ${String(error)}`,
-        }],
-        isError: true,
-      };
-    }
-  }
-);
+  const titleMatch = row.match(
+    /<b\b[^>]*>([\s\S]*?)<\/b>/i
+  );
 
+  if (!titleMatch) return null;
+
+  const title = decodeHtml(
+    titleMatch[1].replace(/<[^>]*>/g, " ")
+  );
+
+  const tracklists = [...row.matchAll(
+    /<span\b[^>]*class=["'][^"']*tracklist[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi
+  )].map(trackMatch =>
+    decodeHtml(
+      trackMatch[1]
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]*>/g, " ")
+    )
+    .split(/\s*,\s*/)
+    .map(track => track.trim())
+    .filter(Boolean)
+  );
+
+  const details = decodeHtml(
+    row
+      .replace(/<span\b[^>]*class=["'][^"']*tracklist[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, " ")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+  );
+
+  return {
+    title,
+    details,
+    tracklists
+  };
+}).filter((album): album is {
+  title: string;
+  details: string;
+  tracklists: string[][];
+} => album !== null);
+
+// Search album titles, release information and track names.
+const term = (query || "").trim().toLowerCase();
+
+const results = term
+  ? albums.filter(album =>
+      `${album.title} ${album.details} ${album.tracklists.flat().join(" ")}`
+        .toLowerCase()
+        .includes(term)
+    )
+  : albums;
+
+return {
+  content: [{
+    type: "text",
+    text: results.length
+      ? JSON.stringify(results, null, 2).slice(0, 15000)
+      : "No matching discography entries found."
+  }]
+};
+ 
 	return server;
 }
 
