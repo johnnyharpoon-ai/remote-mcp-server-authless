@@ -345,7 +345,10 @@ const links = [
           ...links,
         ].join("\n");
 
-        if (entry.toLowerCase().includes(term)) {
+       const searchable = entry.toLowerCase();
+const words = term.split(/\s+/).filter(Boolean);
+
+if (words.every(word => searchable.includes(word))) {
           results.push(entry);
         }
       }
