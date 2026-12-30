@@ -330,13 +330,14 @@ server.registerTool(
         ].map(item =>
           item[1].replace(/<[^>]*>/g, "").trim()
         );
-
-        const links = [
-          ...card.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi),
-        ].map(item => {
-          const label = item[2].replace(/<[^>]*>/g, "").trim();
-          return `${label}: ${item[1]}`;
-        });
+const links = [
+  ...card.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi),
+].map(item => {
+  const label = item[2].replace(/<[^>]*>/g, "").trim();
+  const url = item[1].replace(/\s+/g, "").replace(/&amp;/g, "&");
+  return `${label}: ${url}`;
+});
+ 
 
         const entry = [
           `Title: ${title}`,
